@@ -1,0 +1,714 @@
+​<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>KOOKAL Farm & Kitchen — 3D Site Layout</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{
+	--cream:#F4EDDF; --cream2:#EADFC8; --terracotta:#A0522D; --rust:#7B3F22;
+	--orange:#C2693A; --brown:#5A2E18;
+  }
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--cream);font-family:Georgia,"Times New Roman",serif;color:var(--brown)}
+  #app{position:fixed;inset:0}
+  .panel{position:fixed;background:rgba(244,237,223,.94);border:1px solid #d9c7a6;border-radius:14px;
+	box-shadow:0 6px 24px rgba(90,46,24,.18);padding:14px 16px;backdrop-filter:blur(4px)}
+  #brand{top:14px;left:14px;display:flex;gap:12px;align-items:center;max-width:360px}
+  #brand img{width:92px;border-radius:8px}
+  #brand h1{margin:0;font-size:20px;letter-spacing:3px;color:var(--terracotta)}
+  #brand p{margin:2px 0 0;font-size:12px;letter-spacing:1.5px;font-family:Helvetica,Arial,sans-serif}
+  #views{top:14px;right:14px;display:flex;flex-direction:column;gap:6px;font-family:Helvetica,Arial,sans-serif}
+  #views b{font-size:12px;letter-spacing:1px}
+  button{font:inherit;font-size:12px;border:1px solid var(--terracotta);background:#fff8ee;color:var(--rust);
+	padding:6px 10px;border-radius:8px;cursor:pointer;text-align:left}
+  button:hover,button.on{background:var(--terracotta);color:#fff}
+  #legend{bottom:14px;left:14px;font-family:Helvetica,Arial,sans-serif;font-size:12px;max-width:330px}
+  #legend table{border-collapse:collapse}
+  #legend td{padding:2px 6px}
+  .sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.2);vertical-align:middle}
+  #help{bottom:14px;right:14px;font-family:Helvetica,Arial,sans-serif;font-size:11px;max-width:260px;line-height:1.5}
+  .lbl{font-family:Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;color:#fff;background:rgba(123,63,34,.88);
+	padding:3px 7px;border-radius:6px;white-space:nowrap;pointer-events:none;text-align:center;line-height:1.3}
+  .lbl small{display:block;font-weight:400;font-size:10px;color:#f6e3c8}
+  .hide-labels .lbl{display:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="brand" class="panel">
+  <img id="logoImg" alt="KOOKAL logo" />
+  <div>
+	<h1>KOOKAL</h1>
+	<p>FARM &amp; KITCHEN — 3D SITE LAYOUT</p>
+	<p style="margin-top:6px;font-size:11px;letter-spacing:0">Plot 111'9" × 139' × 117'6" × 104' &nbsp;|&nbsp; Ref. ±0 = Main Gate base</p>
+  </div>
+</div>
+
+<div id="views" class="panel">
+  <b>CAMERA</b>
+  <button data-view="aerial" class="on">Aerial (3/4 view)</button>
+  <button data-view="plan">Top plan view</button>
+  <button data-view="gate">From highway / gate</button>
+  <button data-view="drive">Along the driveway</button>
+  <button data-view="neem">Neem platform &amp; waterfall</button>
+  <button data-view="kitchen">Kitchen &amp; dining</button>
+  <b style="margin-top:6px">SHOW</b>
+  <button id="tRoof" class="on">Roofs</button>
+  <button id="tLabels" class="on">Labels</button>
+  <button id="tSpin">Auto-rotate</button>
+</div>
+
+<div id="legend" class="panel">
+  <b style="letter-spacing:1px">LEVELS (from Main Gate base)</b>
+  <table>
+	<tr><td><span class="sw" style="background:#4a4a4a"></span></td><td>Highway</td><td><b>+3'6"</b></td></tr>
+	<tr><td><span class="sw" style="background:#D9C3A0"></span></td><td>Car parking (60' slope)</td><td>+3'6" → ±0</td></tr>
+	<tr><td><span class="sw" style="background:#B86A43"></span></td><td>Main gate base</td><td><b>±0</b></td></tr>
+	<tr><td><span class="sw" style="background:#C9A27C"></span></td><td>Driveway (slope 1'6"), then flat</td><td>±0 → −1'6"</td></tr>
+	<tr><td><span class="sw" style="background:#EADFC8"></span></td><td>Toilets, Kitchen, Indoor, Outdoor hut, Neem</td><td>−1'6"</td></tr>
+	<tr><td><span class="sw" style="background:#7A9A3A"></span></td><td>4 Farms, Storage, Wash, Garden</td><td>−4'6"</td></tr>
+  </table>
+  <div style="margin-top:6px">Steps: 3'0" drop (6 risers × 6") from driveway to farm road.</div>
+</div>
+
+<div id="help" class="panel">
+  <b>Controls</b><br/>Left-drag: orbit · Right-drag: pan · Scroll: zoom<br/>
+  All dimensions modelled in feet from the drawing.
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+const KOOKAL_LOGO_URL = 'data:image/webp;base64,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';
+const logoImg = document.getElementById('logoImg');
+logoImg.src = KOOKAL_LOGO_URL;
+logoImg.onerror = () => console.error('Embedded KOOKAL logo could not be decoded by this browser.');
+
+/* ===================== PALETTE (from KOOKAL logo) ===================== */
+const C = {
+  cream:0xF4EDDF, cream2:0xEADFC8, terracotta:0xA0522D, rust:0x7B3F22, orange:0xC2693A,
+  brown:0x5A2E18, sand:0xD9C3A0, drive:0xC9A27C, soil:0x7A4A2A, path:0xD8C4A0,
+  grass:0x8DAA4A, lawn:0x9DBB58, crop:0x5E8C2E, stone:0x9C8C78, water:0x6FB7C9,
+  thatch:0xC9A45C, wood:0x6B3E1F, asphalt:0x4a4a4a, concrete:0xD2CBBE
+};
+
+/* ===================== RENDERER / SCENE ===================== */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+app.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(innerWidth, innerHeight);
+Object.assign(labelRenderer.domElement.style, { position:'absolute', top:0, left:0, pointerEvents:'none' });
+app.appendChild(labelRenderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xF6EBD6);
+scene.fog = new THREE.Fog(0xF6EBD6, 450, 1100);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.5, 3000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+
+scene.add(new THREE.HemisphereLight(0xFFF4E0, 0x8a6a4a, 0.75));
+const sun = new THREE.DirectionalLight(0xFFE7C4, 2.2);
+sun.position.set(-120, 220, -60);
+sun.target.position.set(60, 0, 70);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left:-170, right:170, top:170, bottom:-170, near:10, far:600 });
+sun.shadow.bias = -0.0004;
+scene.add(sun, sun.target);
+
+/* ===================== TEXTURES (procedural) ===================== */
+function canvasTex(w, h, draw, rx=1, ry=1){
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+// Exposed brick (no plaster): 1 tile = 4ft x 4ft => ~ 12 courses
+const brickTex = canvasTex(256, 256, (g,w,h)=>{
+  g.fillStyle='#d9c6a8'; g.fillRect(0,0,w,h);       	// mortar (cream)
+  const rows=12, bw=w/4, bh=h/rows;
+  for(let r=0;r<rows;r++) for(let i=-1;i<5;i++){
+	const x=i*bw+(r%2?bw/2:0);
+	const tone=[ '#a0522d','#9a4b28','#ad5e36','#8e4626','#b5663c' ][(r*7+i*3)&3 + ((r+i)%2)];
+	g.fillStyle=tone; g.fillRect(x+1.5,r*bh+1.5,bw-3,bh-3);
+  }
+});
+const groundNoise = (base, spots, n=2500) => canvasTex(256,256,(g,w,h)=>{
+  g.fillStyle=base; g.fillRect(0,0,w,h);
+  for(let i=0;i<n;i++){ g.fillStyle=spots[i%spots.length]; g.globalAlpha=.35;
+	g.fillRect(Math.random()*w,Math.random()*h,2+Math.random()*3,2+Math.random()*3); }
+  g.globalAlpha=1;
+});
+const paverTex = canvasTex(256,256,(g,w,h)=>{
+  g.fillStyle='#bfa37f'; g.fillRect(0,0,w,h);
+  const s=32; for(let y=0;y<h;y+=s/2) for(let x=0;x<w;x+=s){
+	const o=((y/(s/2))%2)?s/2:0;
+	g.fillStyle=['#d9c3a0','#cdb28a','#e1ccab','#c9a27c'][(x+y)/16%4|0];
+	g.fillRect(x+o+1,y+1,s-2,s/2-2); g.fillRect(x+o-s+1,y+1,s-2,s/2-2);
+  }
+});
+const thatchTex = canvasTex(256,256,(g,w,h)=>{
+  g.fillStyle='#b8914c'; g.fillRect(0,0,w,h);
+  for(let i=0;i<1800;i++){ const x=Math.random()*w,y=Math.random()*h;
+	g.strokeStyle=['#d8b56a','#9c7536','#c9a45c','#e3c37f'][i%4]; g.lineWidth=1.2;
+	g.beginPath(); g.moveTo(x,y); g.lineTo(x+(Math.random()-.5)*4,y+14+Math.random()*10); g.stroke(); }
+});
+const waterTex = canvasTex(64,256,(g,w,h)=>{
+  const gr=g.createLinearGradient(0,0,0,h); gr.addColorStop(0,'#cfeef5'); gr.addColorStop(1,'#7fc3d4');
+  g.fillStyle=gr; g.fillRect(0,0,w,h);
+  for(let i=0;i<120;i++){ g.strokeStyle='rgba(255,255,255,.55)'; g.lineWidth=1;
+	const x=Math.random()*w; g.beginPath(); g.moveTo(x,Math.random()*h); g.lineTo(x,Math.random()*h); g.stroke(); }
+},1,1);
+
+/* ===================== MATERIALS ===================== */
+const M = {
+  brick: new THREE.MeshStandardMaterial({ map:brickTex, roughness:.9 }),
+  concrete: new THREE.MeshStandardMaterial({ color:C.concrete, roughness:.85 }),
+  floor: new THREE.MeshStandardMaterial({ color:C.cream2, roughness:.7 }),
+  drive: new THREE.MeshStandardMaterial({ map:groundNoise('#c9a27c',['#b48a62','#dcc09a']), roughness:.95 }),
+  paver: new THREE.MeshStandardMaterial({ map:paverTex, roughness:.9 }),
+  path: new THREE.MeshStandardMaterial({ map:groundNoise('#d8c4a0',['#c7ae86','#e6d6b8']), roughness:1 }),
+  soil: new THREE.MeshStandardMaterial({ map:groundNoise('#7a4a2a',['#5f3820','#8c5a36']), roughness:1 }),
+  lawn: new THREE.MeshStandardMaterial({ map:groundNoise('#93b552',['#7fa042','#a8c66a']), roughness:1 }),
+  field: new THREE.MeshStandardMaterial({ map:groundNoise('#c9c49a',['#b5b083','#d8d2ab'],4000), roughness:1 }),
+  stone: new THREE.MeshStandardMaterial({ color:C.stone, roughness:.95, flatShading:true }),
+  retain: new THREE.MeshStandardMaterial({ map:brickTex, roughness:.95, color:0xd8c8b8 }),
+  asphalt: new THREE.MeshStandardMaterial({ color:C.asphalt, roughness:.9 }),
+  white: new THREE.MeshStandardMaterial({ color:0xf4f1ea, roughness:.6 }),
+  cream: new THREE.MeshStandardMaterial({ color:C.cream, roughness:.7 }),
+  terracotta: new THREE.MeshStandardMaterial({ color:C.terracotta, roughness:.7 }),
+  orange: new THREE.MeshStandardMaterial({ color:C.orange, roughness:.6 }),
+  rust: new THREE.MeshStandardMaterial({ color:C.rust, roughness:.5, metalness:.4 }),
+  wood: new THREE.MeshStandardMaterial({ color:C.wood, roughness:.8 }),
+  thatch: new THREE.MeshStandardMaterial({ map:thatchTex, roughness:1, side:THREE.DoubleSide }),
+  glass: new THREE.MeshPhysicalMaterial({ color:0xd8eef0, transparent:true, opacity:.28, roughness:.05, metalness:.1, side:THREE.DoubleSide, depthWrite:false }),
+  frame: new THREE.MeshStandardMaterial({ color:0x3b2416, roughness:.5, metalness:.5 }),
+  water: new THREE.MeshStandardMaterial({ map:waterTex, color:0xffffff, transparent:true, opacity:.85, roughness:.1, metalness:.1, side:THREE.DoubleSide }),
+  pool: new THREE.MeshStandardMaterial({ color:0x5aa7bd, transparent:true, opacity:.82, roughness:.05, metalness:.2 }),
+  trunk: new THREE.MeshStandardMaterial({ color:0x5b4030, roughness:1 }),
+  leaf: new THREE.MeshStandardMaterial({ color:0x4f7d2a, roughness:.9, flatShading:true }),
+};
+
+/* ===================== HELPERS (units: feet; y = level from Main Gate base) ===================== */
+const add = (m, cast=true, recv=true) => { m.castShadow=cast; m.receiveShadow=recv; scene.add(m); return m; };
+
+// Box from min/max corners
+function box(x0,y0,z0,x1,y1,z1,mat,parent=scene){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0)), mat);
+  m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2); m.castShadow=m.receiveShadow=true; parent.add(m); return m;
+}
+// Wall between two plan points a=[x,z], b=[x,z]
+function wall(a,b,y0,h,t,mat,parent=scene){
+  const dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(L,h,t), mat);
+  m.position.set((a[0]+b[0])/2, y0+h/2, (a[1]+b[1])/2);
+  m.rotation.y = -Math.atan2(dz,dx);
+  m.castShadow=m.receiveShadow=true; parent.add(m);
+  if(mat.map){ // keep brick scale ~4ft per tile
+	const uv=m.geometry.attributes.uv; for(let i=0;i<uv.count;i++){ uv.setXY(i, uv.getX(i)*Math.max(L,t)/4, uv.getY(i)*h/4); }
+  }
+  return m;
+}
+// Solid prism: top polygon pts=[[x,y,z],...] (convex, any order around), sides down to yb. UVs world-planar (ft/tile).
+function prism(pts, yb, topMat, sideMat=M.retain, tile=8){
+  const pos=[], uv=[], idxTop=[], n=pts.length;
+  const g = new THREE.BufferGeometry();
+  // top (fan)
+  for(const p of pts){ pos.push(p[0],p[1],p[2]); uv.push(p[0]/tile, -p[2]/tile); }
+  for(let i=1;i<n-1;i++) idxTop.push(0,i,i+1);
+  // orient top facing up
+  const a=pts[0],b=pts[1],c=pts[2];
+  const cr=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
+  if(cr<0) for(let i=0;i<idxTop.length;i+=3){ const t=idxTop[i+1]; idxTop[i+1]=idxTop[i+2]; idxTop[i+2]=t; }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idxTop); g.computeVertexNormals();
+  const top = add(new THREE.Mesh(g, topMat), false, true);
+  // sides
+  const sp=[], su=[], si=[]; let k=0;
+  for(let i=0;i<n;i++){
+	const p=pts[i], q=pts[(i+1)%n], L=Math.hypot(q[0]-p[0],q[2]-p[2]);
+	sp.push(p[0],p[1],p[2], q[0],q[1],q[2], q[0],yb,q[2], p[0],yb,p[2]);
+	su.push(0,(p[1]-yb)/4, L/4,(q[1]-yb)/4, L/4,0, 0,0);
+	si.push(k,k+1,k+2, k,k+2,k+3); k+=4;
+  }
+  const sg=new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(sp,3));
+  sg.setAttribute('uv', new THREE.Float32BufferAttribute(su,2));
+  sg.setIndex(si); sg.computeVertexNormals();
+  const sm = sideMat.clone(); sm.side = THREE.DoubleSide;
+  add(new THREE.Mesh(sg, sm), true, true);
+  return top;
+}
+const roofs = [];
+const flat = (xz, y) => xz.map(([x,z]) => [x,y,z]);
+function label(text, sub, x,y,z){
+  const d=document.createElement('div'); d.className='lbl'; d.innerHTML = text + (sub?`<small>${sub}</small>`:'');
+  const o=new CSS2DObject(d); o.position.set(x,y,z); scene.add(o); return o;
+}
+
+/* ===================== SITE GEOMETRY (from drawing) =====================
+   x: west→east, z: north(highway)→south. Plot corners:
+   TL(11.4,35)  TR(117.5,0)  BR(117.5,139)  BL(0,139)
+   top 111'9", right 139', bottom 117'6", left 104'                  	*/
+const L = { HWY:3.5, GATE:0, DRIVE:-1.5, BLD:-1.5, FARM:-4.5, BASE:-8 };
+const TL=[11.4,35], TR=[117.5,0], BR=[117.5,139], BL=[0,139];
+const zTop  = x => 35*(TR[0]-x)/(TR[0]-TL[0]);      	// top (highway-side) boundary
+const xLeft = z => TL[0]*(BL[1]-z)/(BL[1]-TL[1]);   	// west boundary
+const EDGE = (()=>{ const dx=TR[0]-TL[0], dz=TR[1]-TL[1], l=Math.hypot(dx,dz); return { ex:dx/l, ez:dz/l, nx:dz/l, nz:-dx/l, len:l }; })();
+// building strip (east): x 102.5–117.5 ; 3' gap 99.5–102.5 ; driveway 84.5–99.5
+const X = { drvW:84.5, gap:99.5, bW:102.5, bE:117.5 };
+const Z = { toilet:6.75, pump:12.5, sheHe:22, kitchen:52, kitMid:37, indoor:82, hut:115.6, end:139, garden:107.5 };
+
+/* ===================== GROUND & LEVELS ===================== */
+// surrounding land (approx farm level)
+{ const g=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400), M.field); g.rotation.x=-Math.PI/2; g.position.set(60,L.FARM-0.15,60);
+  M.field.map.repeat.set(200,200); g.receiveShadow=true; scene.add(g); }
+
+const P = x => [x, zTop(x)];                    	// point on top boundary
+const off = (p, d, s=0) => [p[0]+EDGE.nx*d+EDGE.ex*s, p[1]+EDGE.nz*d+EDGE.ez*s]; // offset outward d, along s
+
+// Car parking: 60' deep, slopes from highway (+3'6") down to gate base (±0)
+{ const a=off(TL,0,-20), b=off(TR,0,25), c=off(TR,60,25), d=off(TL,60,-20);
+  prism([[a[0],L.GATE,a[1]],[b[0],L.GATE,b[1]],[c[0],L.HWY,c[1]],[d[0],L.HWY,d[1]]], L.FARM-0.2, M.paver, M.retain, 6);
+  // parking bays (white lines) along the slope
+  for(let s=-12; s<=118; s+=9){
+	const p0=off(TL,8,s), p1=off(TL,26,s), p2=off(TL,34,s), p3=off(TL,52,s);
+	const y0=L.HWY*(8/60), y1=L.HWY*(26/60), y2=L.HWY*(34/60), y3=L.HWY*(52/60);
+	const ln=(p,q,ya,yb)=>{ const m=wall(p,q,(ya+yb)/2+0.02,0.04,0.35,M.white); m.rotation.z=0; m.rotateOnAxis(new THREE.Vector3(0,0,1), Math.atan2(yb-ya, Math.hypot(q[0]-p[0],q[1]-p[1]))); };
+	ln(p0,p1,y0,y1); ln(p2,p3,y2,y3);
+  }
+  const m=off(TL,30,55); label('CAR PARKING','60\' deep · slopes +3\'6" → ±0', m[0],4,m[1]);
+}
+// Highway (+3'6")
+{ const a=off(TL,60,-140), b=off(TR,60,140), c=off(TR,100,140), d=off(TL,100,-140);
+  prism([[a[0],L.HWY,a[1]],[b[0],L.HWY,b[1]],[c[0],L.HWY,c[1]],[d[0],L.HWY,d[1]]], L.FARM-0.2, M.asphalt, M.stone, 20);
+  for(let s=-135;s<250;s+=14) wall(off(TL,80,s), off(TL,80,s+7), L.HWY, 0.05, 0.5, M.white);
+  wall(off(TL,61.5,-140), off(TL,61.5,250), L.HWY, 0.05, 0.4, M.white);
+  wall(off(TL,98.5,-140), off(TL,98.5,250), L.HWY, 0.05, 0.4, M.white);
+  const m=off(TL,80,40); label('HIGHWAY','+3\'6" above gate base', m[0],6,m[1]);
+}
+
+// Plot base at farm level (farm roads / staff paths = compacted earth)
+prism(flat([TL,TR,BR,BL], L.FARM), L.BASE, M.path, M.retain, 10);
+
+// 4 Farms (−4'6")
+const farms = [
+  [[12, zTop(12)+12],[39, zTop(39)+12],[39,56],[xLeft(56)+1,56]],
+  [[42, zTop(42)+5],[77, zTop(77)+5],[77,56],[42,56]],
+  [[xLeft(59)+1,59],[39,59],[39,105],[xLeft(105)+1,105]],
+  [[42,59],[77,59],[77,105],[42,105]],
+];
+const cropPts=[];
+farms.forEach((f,i)=>{
+  prism(flat(f, L.FARM+0.12), L.FARM-0.1, M.soil, M.soil, 6);
+  // crop rows inside polygon
+  const xs=f.map(p=>p[0]), zs=f.map(p=>p[1]);
+  const inside=(x,z)=>{ let c=false; for(let a=0,b=f.length-1;a<f.length;b=a++){ const [xi,zi]=f[a],[xj,zj]=f[b];
+	if(((zi>z)!=(zj>z)) && (x<(xj-xi)*(z-zi)/(zj-zi)+xi)) c=!c; } return c; };
+  for(let x=Math.min(...xs)+1; x<Math.max(...xs)-0.5; x+=1.6)
+	for(let z=Math.min(...zs)+1; z<Math.max(...zs)-0.5; z+=1.4) if(inside(x,z)&&inside(x-0.8,z-0.8)&&inside(x+0.8,z+0.8)) cropPts.push([x,z,i]);
+  const cx=xs.reduce((a,b)=>a+b)/4, cz=zs.reduce((a,b)=>a+b)/4;
+  label(`FARM ${i+1}`, '−4\'6"', cx, L.FARM+3, cz);
+});
+{ const g=new THREE.ConeGeometry(0.55,1.6,5); g.translate(0,0.8,0);
+  const im=new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9,flatShading:true}), cropPts.length);
+  const mt=new THREE.Matrix4(), col=new THREE.Color(); const tones=[0x5e8c2e,0x6f9e35,0x4f7d27,0x86a83c];
+  cropPts.forEach(([x,z,i],k)=>{ const s=0.7+Math.random()*0.5;
+	mt.makeRotationY(Math.random()*6); mt.scale(new THREE.Vector3(s,s*(i%2?0.8:1.2),s)); mt.setPosition(x,L.FARM+0.12,z);
+	im.setMatrixAt(k,mt); im.setColorAt(k, col.setHex(tones[(i+k)%4])); });
+  im.castShadow=true; im.receiveShadow=true; scene.add(im);
+}
+label('FARMING LAND','cross paths & 4\' staff path', 40.5, L.FARM+2, 57.5);
+
+// Storage unit & wash area (farm level)
+{ const a=P(13), b=P(34); const d=10.5;
+  const a2=[a[0],a[1]+0.8], b2=[b[0],b[1]+0.8], c2=[b[0],b[1]+0.8+d], e2=[a[0],a[1]+0.8+d];
+  const y=L.FARM, h=9;
+  wall(a2,b2,y,h,0.75,M.brick); wall(b2,c2,y,h,0.75,M.brick); wall(e2,a2,y,h,0.75,M.brick);
+  wall(e2,[e2[0]+12,e2[1]],y,h,0.75,M.brick); wall([e2[0]+16,c2[1]],c2,y,h,0.75,M.brick);   // door gap
+  box(e2[0]+12,y,c2[1]-0.15,e2[0]+16,y+7,c2[1]+0.15,M.wood);
+  const roof=prism(flat([[a2[0]-1,a2[1]-1],[b2[0]+1,b2[1]-1],[c2[0]+1,c2[1]+1],[e2[0]-1,e2[1]+1]], y+h+0.5), y+h, M.concrete, M.concrete);
+  roof.userData.roof=true; roofs.push(roof);
+  label('STORAGE UNIT','−4\'6"', (a[0]+b[0])/2, y+h+2, (a[1]+c2[1])/2);
+  // wash area
+  const w0=[xLeft(TL[1]+2)+0.6, TL[1]+1], w1=[12.2, zTop(12.2)+1], w2=[12.2, TL[1]+10], w3=[xLeft(TL[1]+10)+0.6, TL[1]+10];
+  prism(flat([w0,w1,w2,w3], L.FARM+0.3), L.FARM, M.concrete, M.stone);
+  box(5,L.FARM+0.3,TL[1]+4,8,L.FARM+3,TL[1]+5.5,M.stone);
+  box(6.2,L.FARM+3,TL[1]+4.3,6.6,L.FARM+4.2,TL[1]+5.1,new THREE.MeshStandardMaterial({color:0x2a5fd0}));
+  label('WASH AREA','', 7, L.FARM+5, TL[1]+6);
+}
+
+// Garden (same level as farms)
+const garden=[[xLeft(Z.garden)+0.8,Z.garden],[X.gap+0.5,Z.garden],[X.gap+0.5,138.4],[0.8,138.4]];
+prism(flat(garden, L.FARM+0.08), L.FARM-0.1, M.lawn, M.lawn, 6);
+label('GARDEN AREA','−4\'6" (same as farms)', 45, L.FARM+3, 124);
+
+/* ----- Driveway: ±0 at gate, slope 1'6" down, flat after mid-kitchen ----- */
+
+/* ----- Driveway: ±0 at gate → −1'6" at half of kitchen, then flat ----- */
+const yDrive = z => { const z0=zTop((X.drvW+X.bW)/2); return z<=z0?0 : z>=Z.kitMid?L.DRIVE : L.DRIVE*(z-z0)/(Z.kitMid-z0); };
+prism([[X.drvW,0,zTop(X.drvW)],[X.bW,0,zTop(X.bW)],[X.bW,L.DRIVE,Z.kitMid],[X.drvW,L.DRIVE,Z.kitMid]], L.FARM, M.drive, M.retain, 8);
+prism(flat([[X.drvW,Z.kitMid],[X.bW,Z.kitMid],[X.bW,Z.garden],[X.drvW,Z.garden]], L.DRIVE), L.FARM, M.drive, M.retain, 8);
+// connector + Neem platform zone (driveway level)
+prism(flat([[X.gap+0.5,Z.garden],[X.bW,Z.garden],[X.bW,Z.hut],[X.gap+0.5,Z.hut]], L.DRIVE), L.FARM, M.drive, M.retain, 8);
+prism(flat([[X.gap+0.5,Z.hut],[X.bE,Z.hut],[X.bE,138.6],[X.gap+0.5,138.6]], L.DRIVE), L.FARM, M.drive, M.retain, 8);
+// building strip floor (toilets → outdoor hut) at −1'6"
+prism(flat([[X.bW,zTop(X.bW)],[X.bE,0],[X.bE,Z.hut],[X.bW,Z.hut]], L.BLD), L.FARM, M.floor, M.retain, 4);
+// 3' landscaped strip between driveway & buildings (planters)
+for(let z=14; z<Z.hut-4; z+=7.5){
+  box(X.gap+0.4, L.DRIVE, z, X.bW-0.4, L.DRIVE+1.2, z+3, M.brick);
+  const s=new THREE.Mesh(new THREE.IcosahedronGeometry(1.3,0), M.leaf); s.position.set(101,L.DRIVE+2,z+1.5); s.castShadow=true; scene.add(s);
+}
+label('DRIVEWAY / PATHWAY','15\' wide · ±0 → −1\'6" slope, then flat', 92, 3, 26);
+label('FLAT DRIVEWAY','−1\'6"', 92, 2, 80);
+
+/* ----- Staircases: 3'0" (6 risers × 6") driveway → farm road / garden ----- */
+function stairsW(zc, w){ // going west from driveway edge
+  for(let i=0;i<5;i++) box(X.drvW-(i+1)*1.1, L.FARM, zc-w/2, X.drvW-i*1.1, L.DRIVE-0.5*(i+1), zc+w/2, M.concrete);
+  wall([X.drvW-5.6,zc-w/2-0.3],[X.drvW,zc-w/2-0.3],L.FARM,3.5,0.3,M.brick); wall([X.drvW-5.6,zc+w/2+0.3],[X.drvW,zc+w/2+0.3],L.FARM,3.5,0.3,M.brick);
+}
+function stairsS(xc, w){ // going south from driveway end into garden
+  for(let i=0;i<5;i++) box(xc-w/2, L.FARM, Z.garden+i*1.1, xc+w/2, L.DRIVE-0.5*(i+1), Z.garden+(i+1)*1.1, M.concrete);
+}
+stairsW(57.5, 5); stairsW(20, 4); stairsS(92, 8);
+label('STAIRCASE','3\'0" down to farm road', X.drvW-3, 0.5, 57.5);
+label('STEPS TO GARDEN','3\'0"', 92, 0, Z.garden+3);
+
+// Low brick parapet along driveway's west edge (open at stairs)
+{ const segs=[[zTop(X.drvW)+0.5,17.5],[22.5,54.5],[60.5,Z.garden]];
+  for(const [a,b] of segs){ const n=Math.ceil((b-a)/3);
+	for(let i=0;i<n;i++){ const z0=a+(b-a)*i/n, z1=a+(b-a)*(i+1)/n; wall([X.drvW+0.4,z0],[X.drvW+0.4,z1], yDrive((z0+z1)/2), 2.2, 0.6, M.brick); } }
+  const n2=[[X.drvW,Z.garden-0.3],[87.5,Z.garden-0.3]], n3=[[96.5,Z.garden-0.3],[X.gap+0.5,Z.garden-0.3]];
+  wall(...n2,L.DRIVE,2.2,0.6,M.brick); wall(...n3,L.DRIVE,2.2,0.6,M.brick);
+}
+
+/* ----- Compound wall (exposed brick, cream coping) ----- */
+function cwall(a,b,y0,top){ wall(a,b,y0,top-y0,0.75,M.brick); wall(a,b,top,0.35,1.1,M.cream); }
+cwall(TL, P(X.drvW-0.8), L.FARM, 3);
+cwall(BL, TL, L.FARM, 3);
+cwall(BR, BL, L.FARM, 3);
+cwall([X.bE,Z.hut], BR, L.FARM, 3);
+
+/* ----- Main gate (±0) with KOOKAL arch ----- */
+{ const pil=(x)=>{ const p=P(x); box(p[0]-1.2,L.GATE-0.5,p[1]-1.2,p[0]+1.2,13,p[1]+1.2,M.brick); box(p[0]-1.5,13,p[1]-1.5,p[0]+1.5,13.6,p[1]+1.5,M.cream); };
+  pil(X.drvW-0.8); pil(X.gap+0.6); pil(X.bW-0.2);
+  // gate base threshold
+  wall(P(X.drvW),P(X.gap),L.GATE-0.3,0.3,2.5,M.terracotta);
+  // sliding gate parked open alongside wall (outside face)
+  const g0=off(P(X.drvW-16),1.2), g1=off(P(X.drvW-1),1.2);
+  wall(g0,g1,0.3,0.5,0.25,M.rust); wall(g0,g1,6.3,0.5,0.25,M.rust);
+  for(let s=0;s<=15;s+=0.75){ const p=off(P(X.drvW-16),1.2,s*EDGE.len/(TR[0]-TL[0])); box(p[0]-0.08,0.3,p[1]-0.08,p[0]+0.08,6.8,p[1]+0.08,M.rust); }
+  // wicket gate (3')
+  wall(P(X.gap+1.6),P(X.bW-1.2),0.2,5.5,0.15,M.rust);
+  // arch beam + logo sign
+  const a=P(X.drvW-0.8), b=P(X.gap+0.6);
+  wall(a,b,11,1.4,1.2,M.terracotta);
+  // KOOKAL signboard: embedded image, independent of external files.
+  const gateLogoTexture = new THREE.TextureLoader().load(
+    KOOKAL_LOGO_URL,
+    (texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      texture.needsUpdate = true;
+      console.info('KOOKAL gate logo texture loaded successfully.');
+    },
+    undefined,
+    (error) => console.error('KOOKAL gate logo texture failed:', error)
+  );
+  // Actual logo image ratio is 560:325 (about 1.72:1).
+  const signW = 9.0, signH = signW * 325 / 560;
+  const signBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(9.6, 5.65, 0.42),
+    new THREE.MeshBasicMaterial({ color: 0x7B3F22 })
+  );
+  const signMaterial = new THREE.MeshBasicMaterial({
+    map: gateLogoTexture,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    color: 0xffffff
+  });
+  const signFront = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), signMaterial);
+  const signBack = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), signMaterial);
+  const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2], ang=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+  const grp=new THREE.Group(); grp.position.set(mid[0],15.3,mid[1]); grp.rotation.y=ang;
+  // Keep each image plane just outside the board surface to prevent z-fighting.
+  signFront.position.set(0,0,0.216);
+  signFront.renderOrder = 10;
+  signBack.position.set(0,0,-0.216);
+  signBack.rotation.y = Math.PI;
+  signBack.renderOrder = 10;
+  grp.add(signBoard,signFront,signBack); scene.add(grp);
+  label('MAIN GATE (15\')','REFERENCE ±0', mid[0], 19.5, mid[1]);
+}
+
+/* ===================== BUILDINGS (floor −1'6", exposed brick, concrete roof) ===================== */
+const FL=L.BLD, WH=10, RT=FL+WH;       	// wall height 10'
+const ZT=7.5, ZP=13;                    	// toilet back / handpump court back (court is open to sky)
+const xm=(X.bW+X.bE)/2;
+function bw(a,b,h=WH,t=0.75,mat=M.brick,y0=FL){ return wall(a,b,y0,h,t,mat); }
+function bwGap(a,b,gaps,h=WH){ // wall along a→b with door gaps [s0,s1] in ft along length, lintel above
+  const L=Math.hypot(b[0]-a[0],b[1]-a[1]), u=[(b[0]-a[0])/L,(b[1]-a[1])/L], pt=s=>[a[0]+u[0]*s,a[1]+u[1]*s];
+  let s=0; for(const [g0,g1] of gaps){ if(g0>s) bw(pt(s),pt(g0),h); bw(pt(g0),pt(g1),h-7,0.75,M.brick,FL+7);
+	wall(pt(g0),pt(g1),FL,7,0.12,M.wood).material=M.wood; s=g1; }
+  if(s<L) bw(pt(s),b,h);
+}
+function roofSlab(pts){ const r=prism(flat(pts,RT+0.7),RT,M.concrete,M.concrete,6); roofs.push(r);
+  // cream fascia
+  return r; }
+// Glass façade a→b: brick piers every ~5', full-height glass, dark frames; doors = ranges kept as glass doors
+function glassFacade(a,b,{y0=FL,h=WH,sill=0,pier=5}={}){
+  const L=Math.hypot(b[0]-a[0],b[1]-a[1]), u=[(b[0]-a[0])/L,(b[1]-a[1])/L], pt=s=>[a[0]+u[0]*s,a[1]+u[1]*s];
+  const n=Math.max(1,Math.round(L/pier));
+  for(let i=0;i<=n;i++){ const s=Math.min(L,Math.max(0,i*L/n)); bw(pt(Math.max(0,s-0.75)),pt(Math.min(L,s+0.75)),h,1.5,M.brick,y0); }
+  if(sill>0) bw(a,b,sill,0.75,M.brick,y0);
+  bw(a,b,1.2,0.8,M.brick,y0+h-1.2);                    	// brick lintel band
+  const g=wall(a,b,y0+sill,h-1.2-sill,0.1,M.glass); g.castShadow=false;
+  wall(a,b,y0+sill,0.25,0.25,M.frame); wall(a,b,y0+h-1.45,0.25,0.25,M.frame);
+  for(let i=0;i<n;i++){ const s=(i+0.5)*L/n; const p=pt(s); box(p[0]-0.1,y0+sill,p[1]-0.1,p[0]+0.1,y0+h-1.2,p[1]+0.1,M.frame); }
+}
+
+/* --- Toilets + Handpump court + SHE / HE --- */
+bw(P(X.bW), TR);                                         	// front (plot boundary, slanted)
+bw([X.bE,0],[X.bE,Z.sheHe]);                             	// back
+bw([X.bW,zTop(X.bW)],[X.bW,ZT]);                         	// west of toilets
+bwGap([X.bW,ZT],[X.bW,ZP],[[1.2,4.4]]);                  	// entry to handpump court from driveway
+bw([X.bW,ZP],[X.bW,Z.sheHe]);
+bw([xm,zTop(xm)],[xm,ZT],WH,0.5);                        	// toilet partition
+bwGap([X.bW,ZT],[X.bE,ZT],[[2,4.6],[9.5,12.1]]);         	// toilet doors
+bwGap([X.bW,ZP],[X.bE,ZP],[[2,4.6],[9.5,12.1]]);         	// SHE / HE doors
+bw([xm,ZP],[xm,Z.sheHe],WH,0.5);
+bw([X.bW,Z.sheHe],[X.bE,Z.sheHe]);
+roofSlab([[X.bW-0.8,zTop(X.bW-0.8)],[X.bE,0],[X.bE,ZT+0.4],[X.bW-0.8,ZT+0.4]]);
+roofSlab([[X.bW-0.8,ZP-0.4],[X.bE,ZP-0.4],[X.bE,Z.sheHe+0.4],[X.bW-0.8,Z.sheHe+0.4]]);
+// fixtures
+for(const x of [106,113.5]){ box(x-1,FL,ZT-2.6,x+1,FL+1.4,ZT-0.6,M.white); }
+for(const x of [105,113]){ box(x-1,FL,Z.sheHe-2.8,x+1,FL+1.4,Z.sheHe-0.8,M.white); box(x+2.5,FL+2.6,ZP+0.5,x+4,FL+3,ZP+1.6,M.white); }
+{ // handpump (open to sky court)
+  box(108.5,FL,9,111.5,FL+0.4,11.5,M.stone);
+  box(109.8,FL+0.4,10,110.3,FL+4,10.5,M.rust);
+  const hdl=box(110,FL+3.6,10.15,113,FL+3.8,10.35,M.rust); hdl.rotation.z=-0.25;
+  box(109.7,FL+3,9.3,110.1,FL+3.25,10,M.rust);
+  for(let i=0;i<3;i++) box(103.6+i*1.6,FL,ZP-1.2,104.9+i*1.6,FL+2.8,ZP-0.4,M.white); // wash basins
+}
+label('TOILETS','−1\'6"', xm, RT+2.5, 4);
+label('HANDPUMP','open to sky', xm, FL+6, 10.2);
+label('SHE | HE','−1\'6"', xm, RT+2.5, 17.5);
+
+/* --- KITCHEN (open, glass-enclosed) --- */
+bw([X.bE,Z.sheHe],[X.bE,Z.kitchen]);
+glassFacade([X.bW,Z.sheHe+0.4],[X.bW,Z.kitchen-0.4]);
+bwGap([X.bW,Z.kitchen],[X.bE,Z.kitchen],[[1.2,4.4]]);    	// kitchen ↔ indoor door
+roofSlab([[X.bW-1.6,Z.sheHe],[X.bE,Z.sheHe],[X.bE,Z.kitchen],[X.bW-1.6,Z.kitchen]]);
+{ const top=new THREE.MeshStandardMaterial({color:0x3a2a20,roughness:.4});
+  box(114.6,FL,23.5,X.bE-0.4,FL+3,50.5,M.terracotta); box(114.4,FL+3,23.4,X.bE-0.4,FL+3.25,50.6,top);
+  box(107.5,FL,30,110.5,FL+3,44,M.terracotta);  box(107.3,FL+3,29.8,110.7,FL+3.25,44.2,top);	// island
+  for(let z=26; z<36; z+=2.5) { const b=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.25,16), M.frame); b.position.set(115.8,FL+3.4,z); scene.add(b); }
+  box(114.6,FL+7,25,X.bE-0.4,FL+8.3,36,M.rust);                                       	// hood
+  for(let z=24.5; z<50; z+=4) box(115,FL+5.6,z,X.bE-0.5,FL+6.3,z+3,M.wood);           	// shelves
+}
+label('KITCHEN','open · glass + exposed brick · −1\'6"', xm, RT+2.5, 37);
+
+/* --- INDOOR SITTING AREA (glass, exposed brick, concrete roof) --- */
+glassFacade([X.bW,Z.kitchen+0.4],[X.bW,Z.indoor-0.2]);
+glassFacade([X.bE,Z.kitchen+0.4],[X.bE,Z.indoor-0.2],{sill:3});
+glassFacade([X.bW+0.2,Z.indoor],[X.bE-0.2,Z.indoor],{pier:7.5});
+roofSlab([[X.bW-1.6,Z.kitchen],[X.bE,Z.kitchen],[X.bE,Z.indoor+0.8],[X.bW-1.6,Z.indoor+0.8]]);
+function tableSet(x,z,rot=0,n=4,mat=M.orange){
+  const g=new THREE.Group(); g.position.set(x,FL,z); g.rotation.y=rot;
+  const t=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.2,4.4),M.wood); t.position.y=2.5; g.add(t);
+  const leg=new THREE.Mesh(new THREE.BoxGeometry(0.3,2.4,0.3),M.wood);
+  for(const [lx,lz] of [[-1,-1.8],[1,-1.8],[-1,1.8],[1,1.8]]){ const l=leg.clone(); l.position.set(lx,1.2,lz); g.add(l); }
+  for(const sx of [-1.9,1.9]){ const b=new THREE.Mesh(new THREE.BoxGeometry(1,1.6,4.2),mat); b.position.set(sx,0.8,0); g.add(b); }
+  g.traverse(o=>{o.castShadow=o.receiveShadow=true}); scene.add(g); return g;
+}
+tableSet(106,58); tableSet(114,58); tableSet(106,66); tableSet(114,66);
+{ const g=tableSet(110,75,Math.PI/2,6,M.cream); g.scale.set(1,1,1.3); }
+label('INDOOR SITTING AREA','glass · −1\'6"', xm, RT+2.5, 67);
+
+/* ===================== OUTDOOR SITTING – open hut of thick dry grass ===================== */
+{ const x0=X.bW-1.5, x1=X.bE+0.3, z0=Z.indoor+1, z1=Z.hut+1.5, e=FL+8, r=FL+17, w=x1-x0, xc=(x0+x1)/2;
+  // timber posts
+  for(const x of [X.bW+0.6, X.bE-0.6]) for(let z=Z.indoor+2.5; z<=Z.hut-0.5; z+=(Z.hut-Z.indoor-3)/4)
+	box(x-0.4,FL,z-0.4,x+0.4,e+0.4,z+0.4,M.wood);
+  box(X.bW+0.2,e,Z.indoor+2,X.bW+1,e+0.6,Z.hut,M.wood); box(X.bE-1,e,Z.indoor+2,X.bE-0.2,e+0.6,Z.hut,M.wood);
+  // hip roof (thick thatch: two layers)
+  const mk=(dy,sc)=>{ const A=[x0-sc,e+dy,z0-sc],B=[x1+sc,e+dy,z0-sc],Cc=[x1+sc,e+dy,z1+sc],D=[x0-sc,e+dy,z1+sc],
+  	R1=[xc,r+dy,z0+w/2],R2=[xc,r+dy,z1-w/2];
+	const v=[A,B,R1, Cc,D,R2, D,A,R1, D,R1,R2, B,Cc,R2, B,R2,R1].flat();
+	const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
+	const uv=[]; for(let i=0;i<v.length;i+=3) uv.push((v[i]+v[i+2])/6, v[i+1]/3); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+	g.computeVertexNormals(); const m=new THREE.Mesh(g,M.thatch); m.castShadow=m.receiveShadow=true; scene.add(m); roofs.push(m); };
+  mk(0,0); mk(-0.9,0.6);
+  // floor: terracotta tiles
+  prism(flat([[X.bW,Z.indoor],[X.bE,Z.indoor],[X.bE,Z.hut],[X.bW,Z.hut]],FL+0.15),FL,new THREE.MeshStandardMaterial({map:paverTex,color:0xe7a07a,roughness:.8}),M.terracotta,5);
+  // lounge sofas (L-shape, terracotta) + table
+  const sofa=(x,z,len,rot)=>{ const g=new THREE.Group(); g.position.set(x,FL+0.15,z); g.rotation.y=rot;
+	const s=new THREE.Mesh(new THREE.BoxGeometry(len,1.5,2.6),M.terracotta); s.position.y=0.75; g.add(s);
+	const bk=new THREE.Mesh(new THREE.BoxGeometry(len,1.6,0.7),M.terracotta); bk.position.set(0,2.2,-1); g.add(bk);
+	for(let i=0;i<Math.floor(len/2.4);i++){ const c=new THREE.Mesh(new THREE.BoxGeometry(2,0.5,2),M.cream); c.position.set(-len/2+1.3+i*2.4,1.7,0.1); g.add(c);}
+	g.traverse(o=>{o.castShadow=o.receiveShadow=true}); scene.add(g); };
+  sofa(112,84.6,9,0); sofa(116,88.5,6,-Math.PI/2); box(109.5,FL+0.15,86.5,113,FL+1.6,89.5,M.wood);
+  sofa(110,Z.hut-2,12,Math.PI); sofa(104,Z.hut-6.5,7,Math.PI/2); sofa(116,Z.hut-6.5,7,-Math.PI/2);
+  box(107,FL+0.15,Z.hut-9,113,FL+1.8,Z.hut-5,M.wood);
+  tableSet(105.5,95,0,4,M.orange); tableSet(114.5,95,0,4,M.orange); tableSet(114.5,102,0,4,M.orange);
+  // palms (* in drawing)
+  for(const [x,z] of [[116,92.5],[116,106]]){ box(x-0.25,FL,z-0.25,x+0.25,FL+6,z+0.25,M.trunk);
+	for(let i=0;i<7;i++){ const f=new THREE.Mesh(new THREE.ConeGeometry(0.5,4,4),M.leaf); f.position.set(x,FL+6,z);
+  	f.rotation.set(Math.PI/2.4,i*0.9,0); f.translateY(2); scene.add(f);} }
+  label('OUTDOOR SITTING – OPEN HUT','thatched dry-grass roof · −1\'6"', xc, r+2.5, (z0+z1)/2);
+}
+
+/* ===================== NEEM TREE & CIRCULAR SITTING PLATFORM ===================== */
+const NEEM=[110.2,127.6];
+{ const [cx,cz]=NEEM, R=7.0;
+  const disc=new THREE.Mesh(new THREE.CylinderGeometry(R+0.6,R+0.8,0.6,48), new THREE.MeshStandardMaterial({map:paverTex,roughness:.9}));
+  disc.position.set(cx,FL+0.3,cz); disc.receiveShadow=true; scene.add(disc);
+  const ring=(ro,ri,h,mat,y)=>{ const s=new THREE.Shape(); s.absarc(0,0,ro,0,Math.PI*2); const hl=new THREE.Path(); hl.absarc(0,0,ri,0,Math.PI*2,true); s.holes.push(hl);
+	const g=new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:48}); g.rotateX(-Math.PI/2);
+	const m=new THREE.Mesh(g,mat); m.position.set(cx,y,cz); m.castShadow=m.receiveShadow=true; scene.add(m); };
+  ring(R,R-1.3,1.5,M.brick,FL+0.6); ring(R+0.15,R-1.45,0.25,M.cream,FL+2.1);   // outer seat
+  ring(2.6,1.6,1.8,M.brick,FL+0.6); ring(2.75,1.45,0.2,M.cream,FL+2.4);    	// tree bed
+  // trunk + canopy
+  const tr=new THREE.Mesh(new THREE.CylinderGeometry(1.0,1.5,14,10),M.trunk); tr.position.set(cx,FL+7.6,cz); tr.castShadow=true; scene.add(tr);
+  for(let i=0;i<4;i++){ const b=new THREE.Mesh(new THREE.CylinderGeometry(.35,.6,7,6),M.trunk); b.position.set(cx,FL+15,cz);
+	b.rotation.set(0.8,i*Math.PI/2,0); b.translateY(3); scene.add(b); }
+  const lm=new THREE.MeshStandardMaterial({color:0x557f2c,roughness:.9,flatShading:true});
+  for(let i=0;i<16;i++){ const a=i*2.4, d=i?3+Math.random()*6:0, s=4+Math.random()*3.5;
+	const c=new THREE.Mesh(new THREE.IcosahedronGeometry(s,1),lm); c.position.set(cx+Math.cos(a)*d,FL+18+Math.random()*5,cz+Math.sin(a)*d);
+	c.scale.y=0.7; c.castShadow=true; c.receiveShadow=true; scene.add(c); }
+  // small snack tables (stools) on platform
+  for(let i=0;i<4;i++){ const a=i*Math.PI/2+0.6, x=cx+Math.cos(a)*4.3, z=cz+Math.sin(a)*4.3;
+	const t=new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.6,1.8,16),M.wood); t.position.set(x,FL+1.5,z); t.castShadow=true; scene.add(t); }
+  label('NEEM TREE PLATFORM','circular seating for snacks · −1\'6"', cx, FL+27, cz);
+}
+
+/* ===================== BIG WATERFALL (between Neem platform & Garden) ===================== */
+const waterAnim=[];
+{ const xw=100.8, zA=118.5, zB=137;
+  // pool basin in garden (−4'6")
+  const pool=[[89,119],[X.gap-0.2,117.5],[X.gap-0.2,137.8],[89,136]];
+  prism(flat(pool,L.FARM+0.2),L.FARM,M.stone,M.stone,4);                   	// basin floor
+  for(let i=0;i<4;i++) wall(pool[i],pool[(i+1)%4],L.FARM,1.5,0.9,M.stone);   	// stone rim
+  prism(flat([[89.6,119.6],[X.gap-0.6,118.2],[X.gap-0.6,137.2],[89.6,135.4]],L.FARM+1.05),L.FARM+0.2,M.pool,M.pool,4);
+  // rock cliff: stacked boulders rising above the driveway level
+  const rm=[0x8f7f6c,0xa39280,0x7d6d5c,0xb09d86].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1,flatShading:true}));
+  for(let i=0;i<70;i++){ const z=zA+Math.random()*(zB-zA), lvl=Math.random(), y=L.FARM+lvl*9.5, s=1.2+Math.random()*2.2*(1.2-lvl);
+	const r=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),rm[i%4]); r.position.set(xw+(Math.random()-0.3)*3.2 - lvl*0.5, y, z);
+	r.rotation.set(Math.random()*3,Math.random()*3,0); r.castShadow=r.receiveShadow=true; scene.add(r); }
+  box(xw-0.6,L.FARM,zA,X.bW+0.5,L.DRIVE+5.5,zB,M.stone);   // core of cliff
+  // falling water sheets (animated)
+  for(const [z0,z1,top] of [[121,125.5,L.DRIVE+5.8],[126.5,131,L.DRIVE+6.6],[132,135.5,L.DRIVE+5.2]]){
+	const t=waterTex.clone(); t.needsUpdate=true; t.repeat.set(1,1.5);
+	const mat=M.water.clone(); mat.map=t;
+	const h=top-(L.FARM+0.9), g=new THREE.PlaneGeometry(z1-z0,h);
+	const m=new THREE.Mesh(g,mat); m.rotation.y=-Math.PI/2; m.position.set(xw-1.9,L.FARM+0.9+h/2,(z0+z1)/2); scene.add(m);
+	waterAnim.push(t);
+	const lip=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.25,z1-z0+0.4),M.pool); lip.position.set(xw-1.2,top,(z0+z1)/2); scene.add(lip);
+  }
+  // spray
+  const N=500, sp=new Float32Array(N*3); for(let i=0;i<N;i++){ sp[i*3]=xw-2.5-Math.random()*4; sp[i*3+1]=L.FARM+1+Math.random()*2.5; sp[i*3+2]=zA+2+Math.random()*(zB-zA-4); }
+  const pg=new THREE.BufferGeometry(); pg.setAttribute('position',new THREE.BufferAttribute(sp,3));
+  const pts=new THREE.Points(pg,new THREE.PointsMaterial({color:0xffffff,size:0.35,transparent:true,opacity:.7,depthWrite:false})); scene.add(pts);
+  waterAnim.spray=pg;
+  label('WATERFALL','cascades driveway level → garden pool', xw-4, L.DRIVE+10, 128);
+}
+
+/* ===================== GARDEN PLANTING ===================== */
+{ const rnd=(a,b)=>a+Math.random()*(b-a);
+  const tree=(x,z,s,col)=>{ const t=new THREE.Mesh(new THREE.CylinderGeometry(.25*s,.35*s,3*s,6),M.trunk); t.position.set(x,L.FARM+1.5*s,z); t.castShadow=true; scene.add(t);
+	const c=new THREE.Mesh(new THREE.IcosahedronGeometry(1.8*s,0),new THREE.MeshStandardMaterial({color:col,flatShading:true,roughness:.9}));
+	c.position.set(x,L.FARM+3.6*s,z); c.castShadow=true; scene.add(c); };
+  const flower=(x,z,col)=>{ const b=new THREE.Mesh(new THREE.IcosahedronGeometry(1.3,0),new THREE.MeshStandardMaterial({color:0x6c9a3a,flatShading:true}));
+	b.position.set(x,L.FARM+1,z); b.scale.y=.7; b.castShadow=true; scene.add(b);
+	for(let i=0;i<9;i++){ const f=new THREE.Mesh(new THREE.SphereGeometry(.28,6,4),new THREE.MeshStandardMaterial({color:col}));
+  	const a=Math.random()*6.3; f.position.set(x+Math.cos(a)*1.1,L.FARM+1.3+Math.random()*.5,z+Math.sin(a)*1.1); scene.add(f);} };
+  const spots=[[8,112],[22,111],[36,112],[52,111],[66,112],[80,110],[14,124],[30,123],[46,124],[60,123],[74,124],[84,121],
+           	[6,133],[20,135],[36,134],[52,135],[66,134],[80,133]];
+  spots.forEach(([x,z],i)=>{ const k=i%3; if(k===0) tree(x,z,rnd(1.1,1.5),[0x4f7d2a,0x3f6b22][i%2]);
+	else flower(x,z,k===1?0x9b4fb0:0xE0A030); });
+  // stepping-stone path from garden steps, meandering west
+  for(let i=0;i<26;i++){ const x=90-i*3.2, z=116+Math.sin(i*0.5)*3.5;
+	const s=new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,0.2,10),M.cream); s.position.set(x,L.FARM+0.15,z); s.receiveShadow=true; scene.add(s); }
+  // trees in the 4' perimeter strip near storage / farm edges
+  for(let z=48; z<104; z+=11) tree(xLeft(z)+0.9, z, 0.8, 0x5a8a30);
+}
+
+/* ===================== CARS (parking + highway) ===================== */
+function car(color){ const g=new THREE.Group(), body=new THREE.MeshStandardMaterial({color,roughness:.35,metalness:.5});
+  const b=new THREE.Mesh(new THREE.BoxGeometry(6,2,13.5),body); b.position.y=1.6; g.add(b);
+  const c=new THREE.Mesh(new THREE.BoxGeometry(5.4,1.7,7),new THREE.MeshStandardMaterial({color:0x2c3a44,roughness:.1,metalness:.6})); c.position.set(0,3.3,-0.5); g.add(c);
+  const wg=new THREE.CylinderGeometry(1.1,1.1,0.8,14); wg.rotateZ(Math.PI/2);
+  for(const [x,z] of [[-2.8,4.3],[2.8,4.3],[-2.8,-4.3],[2.8,-4.3]]){ const w=new THREE.Mesh(wg,M.frame); w.position.set(x,1.1,z); g.add(w); }
+  g.traverse(o=>{o.castShadow=true}); return g; }
+const ang=-Math.atan2(EDGE.ez,EDGE.ex);
+[[5,0xA0522D],[23,0xF4EDDF],[41,0x5A2E18],[68,0xC2693A],[104,0x8a8f96],[113,0xd9c3a0]].forEach(([s,col],i)=>{
+  const k=car(col); const d=i%2?17:43, p=off(TL,d,s+4.5); k.position.set(p[0],L.HWY*d/60,p[1]);
+  k.rotation.set(-Math.atan(L.HWY/60)*(i%2?1:-1)*0,ang,0); k.rotateX(Math.atan(L.HWY/60)); scene.add(k); });
+const hwyCars=[]; [[0xA0522D,70],[0xffffff,90],[0x5A2E18,70],[0xC2693A,90]].forEach(([c,d],i)=>{ const k=car(c); k.userData={d,s:i*90-80,v:(d<80?1:-1)*(28+i*4)}; scene.add(k); hwyCars.push(k); });
+
+/* ===================== CAMERA VIEWS & UI ===================== */
+const VIEWS={
+  aerial: {p:[30,175,270], t:[62,-2,55]},
+  plan:   {p:[60,330,72.1],  t:[60,0,72]},
+  gate:   {p:[60,12,-62],	t:[92,4,30]},
+  drive:  {p:[92,4.2,4], 	t:[94,1,80]},
+  neem:   {p:[48,26,168],	t:[104,4,124]},
+  kitchen:{p:[70,22,40], 	t:[110,2,55]},
+};
+let tween=null;
+function go(name){ const v=VIEWS[name]; tween={ p0:camera.position.clone(), t0:controls.target.clone(), p1:new THREE.Vector3(...v.p), t1:new THREE.Vector3(...v.t), k:0 };
+  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===name)); }
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>go(b.dataset.view));
+camera.position.set(...VIEWS.aerial.p); controls.target.set(...VIEWS.aerial.t);
+{ const q=new URLSearchParams(location.search), v=VIEWS[q.get('view')];
+  if(v){ camera.position.set(...v.p); controls.target.set(...v.t); }
+  if(q.get('labels')==='0') document.body.classList.add('hide-labels'); }
+const tog=(id,fn)=>{ const b=document.getElementById(id); b.onclick=()=>{ b.classList.toggle('on'); fn(b.classList.contains('on')); }; };
+tog('tRoof', on=>roofs.forEach(r=>r.visible=on));
+tog('tLabels', on=>document.body.classList.toggle('hide-labels',!on));
+tog('tSpin', on=>{ controls.autoRotate=on; controls.autoRotateSpeed=0.6; });
+
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight); labelRenderer.setSize(innerWidth,innerHeight); });
+
+/* ===================== LOOP ===================== */
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),0.05), t=clock.elapsedTime;
+  waterAnim.forEach(tx=>tx.offset.y+=dt*1.6);
+  if(waterAnim.spray){ const a=waterAnim.spray.attributes.position; for(let i=0;i<a.count;i++){ let y=a.getY(i)+dt*(1+Math.random()*2); if(y>L.FARM+4) y=L.FARM+1; a.setY(i,y);} a.needsUpdate=true; }
+  hwyCars.forEach(k=>{ const u=k.userData; u.s+=u.v*dt; if(u.s>260) u.s=-160; if(u.s<-160) u.s=260;
+	const p=off(TL,u.d,u.s); k.position.set(p[0],L.HWY,p[1]); k.rotation.y=ang+(u.v>0?Math.PI/2:-Math.PI/2); });
+  if(tween){ tween.k=Math.min(1,tween.k+dt*0.8); const e=tween.k<.5?2*tween.k*tween.k:1-Math.pow(-2*tween.k+2,2)/2;
+	camera.position.lerpVectors(tween.p0,tween.p1,e); controls.target.lerpVectors(tween.t0,tween.t1,e); if(tween.k>=1) tween=null; }
+  controls.update(); renderer.render(scene,camera); labelRenderer.render(scene,camera);
+});
+
+
+</script>
+</body>
+</html>
+
